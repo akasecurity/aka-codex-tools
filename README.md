@@ -104,7 +104,7 @@ A copy keeps the content of a file byte for byte, not exact permissions such as 
 - In output, secrets of other kinds than these: keys and tokens of Anthropic, AWS, GitHub, OpenAI (project keys), Slack and
   Stripe, webhook secrets, and private keys.
 - What Codex writes with its own file tools, a shell startup file included.
-- Output that is too large to check in full. It is passed on, with a warning.
+- Output that is too deeply nested to check in full. It is passed on, with a warning.
 - Secrets in shell commands, their output, and MCP input when [ai-tc](https://github.com/akasecurity/ai-tc) is installed:
   they are left to it. By default ai-tc only warns, so choose block or redact in its setup. On Codex it does not check MCP input.
 - Codex's own web search, and input sent later to a command that is already running: Codex runs no hook for them.

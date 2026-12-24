@@ -15,7 +15,7 @@ const home = mkdtempSync(join(tmpdir(), "act-home-"));
 const TOKEN = "gh" + "p_" + "0123456789abcdefghij0123456789ABCDEF";
 
 function run(input, { dir = hooks, path = PATH, cwd, env = {} } = {}) {
-  const r = spawnSync("/bin/sh", [join(dir, "run.sh")], { input: typeof input === "string" ? input : JSON.stringify(input), encoding: "utf8", cwd, env: { PATH: path, HOME: home, ...env } });
+  const r = spawnSync("/bin/sh", [join(dir, "run.sh")], { input: typeof input === "string" ? input : JSON.stringify(input), encoding: "utf8", maxBuffer: 1e8, cwd, env: { PATH: path, HOME: home, ...env } });
   const out = r.stdout.trim() ? JSON.parse(r.stdout) : {};
   return { rc: r.status, err: r.stderr, out, denied: r.status === 2 || out.hookSpecificOutput?.permissionDecision === "deny" };
 }
@@ -75,6 +75,19 @@ test("every answer is well-formed text", () => {
   const r = spawnSync("/bin/sh", [join(hooks, "run.sh")], { input, encoding: "utf8", env: { PATH, HOME: home } });
   assert.doesNotMatch(r.stdout, /\\ud[89a-f]/i);
   assert.match(JSON.parse(r.stdout).reason, /half \ufffd, whole \u{1f600}/u);
+});
+
+test("a secret near the end of a very large output is replaced", () => {
+  const { out } = run(post("mcp__a__b", { text: `${"line\n".repeat(1_020_000)}${TOKEN}\nend` })); // over 5,000,000 characters
+  assert.equal(out.decision, "block");
+  assert.ok(!out.reason.includes(TOKEN));
+  assert.match(out.reason, /REDACTED[^\n]*\\nend"\}$/);
+});
+
+test("output that is nested too deeply to check is passed on, with a warning", () => {
+  let deep = TOKEN;
+  for (let i = 0; i < 100; i++) deep = [deep];
+  assert.deepEqual(run(post("mcp__a__b", deep)).out, { systemMessage: "aka-codex-tools: the output of mcp__a__b was nested too deeply to check for secrets in full" });
 });
 
 test("clean output passes without a word", () => {

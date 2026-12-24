@@ -44,8 +44,8 @@ function before(core, policy, { tool_name: tool, tool_input: input, cwd }) {
 // Codex cannot edit a tool result, but a block replaces it with the reason. So the reason is the cleaned result.
 function after(core, policy, { tool_name: tool, tool_response: response }) {
   if (!policy.redactOutput(tool)) return;
-  const { value, count, labels, truncatedScan } = core.redactValue(response);
-  if (truncatedScan) return say({ systemMessage: `${NAME}: the output of ${tool} was too large to check for secrets in full` });
+  const { value, count, labels, truncatedScan } = core.redactValue(response, undefined, { maxChars: Infinity });
+  if (truncatedScan) return say({ systemMessage: `${NAME}: the output of ${tool} was nested too deeply to check for secrets in full` });
   if (!count) return;
   const text = typeof value === "string" ? value : JSON.stringify(value);
   say({ decision: "block", reason: `${NAME} removed ${count} secret(s) from this output (${[...new Set(labels)].join(", ")}). The call itself ran. The output without them:\n${text}` });
