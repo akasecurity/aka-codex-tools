@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "^(Bash|mcp__.*)$", "hooks": [{ "type": "command", "command": "sh \"$PLUGIN_ROOT/hooks/run.sh\"", "timeout": 30 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "^(Bash|mcp__.*)$", "hooks": [{ "type": "command", "command": "sh \"$PLUGIN_ROOT/hooks/run.sh\"", "timeout": 30 }] }
+    ]
+  }
+}

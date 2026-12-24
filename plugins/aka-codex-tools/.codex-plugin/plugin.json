@@ -1,0 +1,8 @@
+{
+  "name": "aka-codex-tools",
+  "version": "0.1.0",
+  "description": "Guards for Codex: stops secrets in shell commands and MCP input, downloads piped into a shell, and secrets in tool output.",
+  "author": { "name": "AKA Security", "url": "https://akasecurity.io" },
+  "license": "MIT",
+  "hooks": "./hooks/hooks.json"
+}
