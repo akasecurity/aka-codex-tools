@@ -111,3 +111,26 @@ test("the vendored guard-core is the one its lock names", () => {
   const sum = (f) => createHash("sha256").update(readFileSync(join(hooks, "lib", f))).digest("hex");
   assert.equal(sum("guard-core.js"), lock.sha256);
 });
+
+// A repo with a file whose change nobody saved in git.
+function unsaved() {
+  const dir = mkdtempSync(join(tmpdir(), "keep-"));
+  const git = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(dir, "a.txt"), "first\n");
+  git("add", "."); git("commit", "-qm", "one");
+  writeFileSync(join(dir, "a.txt"), "second\n");
+  return { dir, git, kept: () => git("show", `${git("for-each-ref", "--format=%(refname)", "refs/aka/saved").stdout.trim()}:a.txt`).stdout };
+}
+
+test("unsaved git work is copied before a command throws it away, and the model is told", () => {
+  const { dir, git, kept } = unsaved();
+  const event = { ...pre("Bash", { command: "git reset --hard" }), cwd: dir };
+  const r = run(event);
+  assert.equal(r.denied, false);
+  assert.equal(r.out.hookSpecificOutput.permissionDecision, undefined);
+  assert.match(r.out.hookSpecificOutput.additionalContext, /^aka-codex-tools: .*restore --source=refs\/aka\/saved\//);
+  assert.equal(kept(), "second\n");
+  git("reset", "-q", "--hard");
+  assert.deepEqual(run(event).out, {});
+});
