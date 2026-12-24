@@ -15,7 +15,7 @@ function fail(why) {
 const wellFormed = (_, v) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "\ufffd") : v);
 const say = (out) => process.stdout.write(JSON.stringify(out, wellFormed) + "\n");
 
-function before(core, policy, { tool_name: tool, tool_input: input }) {
+function before(core, policy, { tool_name: tool, tool_input: input, cwd }) {
   let decision;
   if (tool === "Bash") {
     if (typeof input?.command !== "string") return fail("the shell call has no command to check");
@@ -32,7 +32,13 @@ function before(core, policy, { tool_name: tool, tool_input: input }) {
   if (decision.kind !== "allow") return fail(`guard-core gave an unknown answer (${decision.kind})`);
   // No trufflehog is a normal install, not news on every command.
   const notices = decision.notices.filter((n) => n.reason !== "not-installed").map((n) => n.message);
-  if (notices.length) say({ systemMessage: `${NAME}: ${notices.join("; ")}` });
+  // Work that git has not saved is copied before the command throws it away. The agent is told, the command runs.
+  let kept = [];
+  try { if (tool === "Bash") kept = core.keepUnsavedWork(input.command, cwd).map((n) => n.message); } catch {} // no copy is no reason to block
+  if (notices.length || kept.length) say({
+    ...(notices.length ? { systemMessage: `${NAME}: ${notices.join("; ")}` } : {}),
+    ...(kept.length ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${NAME}: ${kept.join("\n")}` } } : {}),
+  });
 }
 
 // Codex cannot edit a tool result, but a block replaces it with the reason. So the reason is the cleaned result.
