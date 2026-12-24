@@ -50,7 +50,7 @@ test("a secret in tool output is replaced, the rest is kept", () => {
   const r = run(post("Bash", `user=x\ntoken=${TOKEN}\nlast line`));
   assert.equal(r.out.decision, "block");
   assert.ok(!r.out.reason.includes(TOKEN));
-  assert.match(r.out.reason, /user=x[\s\S]*last line/);
+  assert.match(r.out.reason, /user=x[\s\S]*token=\[REDACTED:GitHub token[\s\S]*last line/);
 });
 
 test("a trufflehog that fails is named, a missing one is not", () => {
