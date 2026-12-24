@@ -10,7 +10,7 @@ The AKA tool kits are siblings of each other, one for each coding agent. The oth
 
 | Before a call runs | After a call ran |
 |---|---|
-| Stops a download piped into a shell | Removes tokens and keys from the output of shell commands and MCP tools |
+| Stops a download piped into a shell | Removes tokens and keys from what any tool returns, such as command output, MCP tools and MCP resources |
 | Stops a shell command that writes to a startup file of bash or zsh | |
 | Stops a command that deletes your home folder, a system folder or what others have in the shared temp folder | |
 | On macOS, stops `pkill` with an option after the pattern: it would match almost every process | |
@@ -74,13 +74,14 @@ pipe, or with a variable set in front of it.
 ## Work that git has not saved
 
 Before `git reset --hard`, `git checkout -- <file>`, `git restore`, `git clean -f` or a forced switch, the guard copies the
-files that would be lost into the repo itself, under `refs/aka/saved`. The command then runs as usual. Nothing is copied when
-there is nothing to lose. A copy stays for a week, the newest 50 stay longer.
+files that would be lost into a small repo of their own, `aka-saved` in the git folder of the repo. The command then runs as
+usual. No push, clone or `git gc` of your repo takes the copies along. A copy stays for a week, the newest 50 stay longer.
+
+The agent is told the exact command to get a file back. To see or remove the copies yourself:
 
 ```bash
-git for-each-ref refs/aka/saved                                    # the copies, the newest last
-git restore --source=<copy> --worktree -- <file>                   # get a file back
-git for-each-ref --format='delete %(refname)' refs/aka/saved | git update-ref --stdin   # remove all copies
+git --git-dir="$(git rev-parse --git-common-dir)/aka-saved" for-each-ref refs/saved   # the copies, the newest last
+rm -r "$(git rev-parse --git-common-dir)/aka-saved"                                   # remove all of them
 ```
 
 Not copied:
@@ -90,10 +91,9 @@ Not copied:
 - more than 200 MB or 2,000 files at once, or a copy that would take more than 4 seconds
 - what `git stash drop` or `git worktree remove` takes away
 - work lost by a command inside `bash -c "…"` or a script, or in a folder named through a variable set elsewhere
-- a staged version of a file whose content on disk is back at the last commit
+- a staged version of a file whose content on disk is back at the last commit, or that is gone from disk
 
-A copy keeps the content of a file, not exact permissions such as `600`. The copies stay on your computer unless you push all
-refs, as `git push --mirror` does.
+A copy keeps the content of a file byte for byte, not exact permissions such as `600`.
 
 ## What this does not stop
 
@@ -110,7 +110,8 @@ refs, as `git push --mirror` does.
 - Codex's own web search, and input sent later to a command that is already running: Codex runs no hook for them.
 - A command, if Codex stops the guard after its 30 seconds: Codex then lets the call run. Every other failure of the guard
   blocks the call.
-- Secrets in files that Codex writes, or in what you type into the prompt.
+- Secrets in what you type, in instruction files such as `AGENTS.md`, or in files that Codex writes.
+- Secrets in the error of a failed MCP call, and in what a slow command prints before it ends: Codex runs no hook for them.
 - Secrets of a kind it does not know, and commands that hide what they do. It is a guardrail, not a sandbox: use Codex's
   sandbox too.
 
